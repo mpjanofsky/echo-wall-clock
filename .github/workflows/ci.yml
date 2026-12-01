@@ -1,0 +1,54 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  python:
+    name: Python ${{ matrix.python-version }}
+    # The Python 3.9 toolcache build is available on Ubuntu 24.04.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ['3.9', '3.15']
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: ${{ matrix.python-version }}
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 26
+      - name: Install coverage tool
+        if: matrix.python-version == '3.15'
+        run: python -m pip install --disable-pip-version-check -r requirements-test.txt
+      - name: Verify shell scripts
+        run: find scripts -type f -name '*.sh' -print0 | xargs -0 -r -n1 bash -n
+      - name: Verify JavaScript syntax
+        run: node --check web/clocksim.js
+      - name: Run tests with coverage
+        if: matrix.python-version == '3.15'
+        env:
+          EWC_REQUIRE_NODE: '1'
+        run: >-
+          python -m coverage run --branch --source=agt,clocksim -m unittest discover -s tests -v
+      - name: Run tests
+        if: matrix.python-version == '3.9'
+        env:
+          EWC_REQUIRE_NODE: '1'
+        run: python -m unittest discover -s tests -v
+      - name: Enforce coverage threshold
+        if: matrix.python-version == '3.15'
+        run: python -m coverage report --fail-under=90
+      - name: Smoke test simulator CLI
+        run: python clocksim.py --help
