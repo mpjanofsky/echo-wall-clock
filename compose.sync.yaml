@@ -1,0 +1,15 @@
+services:
+  controller:
+    init: true
+    command:
+      - --address
+      - ${CLOCK_ADDRESS:?Set CLOCK_ADDRESS in .env}
+      - --tz
+      - ${CLOCK_TZ:?Set CLOCK_TZ in .env}
+      - --listen
+      - "0"
+      - --sync-every
+      - ${CLOCK_SYNC_SECONDS:-1800}
+    restart: unless-stopped
+    logging:
+      driver: local

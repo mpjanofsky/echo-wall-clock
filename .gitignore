@@ -3,5 +3,6 @@ logs/
 *.btsnoop
 *.jsonl
 .venv/
+.env
 __pycache__/
 .DS_Store

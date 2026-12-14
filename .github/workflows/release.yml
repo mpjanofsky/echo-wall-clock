@@ -44,8 +44,21 @@ jobs:
     needs: preflight
     uses: ./.github/workflows/ci.yml
 
+  container-tests:
+    needs: preflight
+    uses: ./.github/workflows/container.yml
+
+  publish-image:
+    needs: [preflight, tests, container-tests]
+    permissions:
+      contents: read
+      packages: write
+    uses: ./.github/workflows/publish-image.yml
+    with:
+      version: ${{ needs.preflight.outputs.version }}
+
   github-release:
-    needs: [preflight, tests]
+    needs: [preflight, publish-image]
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -68,6 +81,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           VERSION: ${{ needs.preflight.outputs.version }}
+          IMAGE: ${{ needs.publish-image.outputs.reference }}
         run: |
           set -euo pipefail
           tagged_sha="$(gh api "repos/$GITHUB_REPOSITORY/commits/tags/$VERSION" --jq .sha)"
@@ -77,8 +91,11 @@ jobs:
           fi
           # With assets, gh stages the release as a draft and publishes after upload.
           archive="echo-wall-clock-${VERSION}.tar.gz"
-          gh release create "$VERSION" "$archive" "$archive.sha256" \
+          image_asset="echo-wall-clock-${VERSION}-image.txt"
+          printf '%s\n' "$IMAGE" > "$image_asset"
+          gh release create "$VERSION" "$archive" "$archive.sha256" "$image_asset" \
             --repo "$GITHUB_REPOSITORY" \
             --title "$VERSION" \
             --verify-tag \
-            --generate-notes
+            --generate-notes \
+            --notes "Container image: $IMAGE"

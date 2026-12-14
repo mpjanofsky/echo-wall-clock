@@ -1,0 +1,4 @@
+services:
+  controller:
+    security_opt:
+      - apparmor=echo-wall-clock-bluez

@@ -15,6 +15,8 @@ touches Amazon's servers.
 
 **[Try the clock simulator](https://mpjanofsky.github.io/echo-wall-clock/)** in your browser.
 
+**[Pair a clock and keep it synchronized](docs/container.md)** with Docker Compose on a Linux host.
+
 ## Tested hardware
 
 | Thing | Version |

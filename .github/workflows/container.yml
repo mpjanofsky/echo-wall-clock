@@ -1,0 +1,46 @@
+name: Container
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  build-and-smoke:
+    name: Build and smoke ${{ matrix.platform }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        platform: [linux/amd64, linux/arm64, linux/arm/v7]
+    steps:
+      - name: Check out source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Validate Compose example
+        env:
+          CLOCK_ADDRESS: '00:11:22:33:44:55'
+          CLOCK_TZ: UTC
+        run: |
+          docker compose config --quiet
+          docker compose -f compose.yaml -f compose.sync.yaml -f compose.apparmor.yaml config --quiet
+      - name: Set up QEMU
+        uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - name: Build image
+        env:
+          PLATFORM: ${{ matrix.platform }}
+        run: docker buildx build --load --platform "$PLATFORM" --tag echo-wall-clock:smoke .
+      - name: Smoke-test entrypoint
+        env:
+          PLATFORM: ${{ matrix.platform }}
+        run: >-
+          docker run --rm --platform "$PLATFORM" --network none --cap-drop ALL
+          --security-opt no-new-privileges echo-wall-clock:smoke --help
